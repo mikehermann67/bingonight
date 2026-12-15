@@ -472,7 +472,8 @@ body.playmode #hostApp,body.playmode #tv,body.playmode #printRoot,body.playmode 
               <div class="hint" id="dealerMsg"></div>
               <label class="fl" for="phoneLogo">Logo address for phones (optional)</label>
               <input type="text" id="phoneLogo" placeholder="logo.png">
-              <div class="chk-row" style="margin-top:8px"><button class="btn small outline" id="logoDl">Download my logo as logo.png</button></div>
+              <div class="chk-row" style="margin-top:8px"><button class="btn small outline" id="logoDl">Download my logo as logo.png</button><button class="btn small outline" id="logoCheck">Check logo</button></div>
+              <div class="hint" id="logoMsg"></div>
               <div class="hint">Phones cannot see the logo stored in this browser. Download it, upload logo.png to GitHub next to bingo-night.html, and it appears on every phone. Or paste the address of a logo image you already have online.</div>
               <label class="fl" for="joinAddr">Short address to show on the TV (optional)</label>
               <input type="text" id="joinAddr" placeholder="e.g. bandbtrivia.com/bingo">
@@ -1031,6 +1032,12 @@ function hostInit(){
   $('prevNext').onclick=function(){if(prevStart+4<=S.cardCount)prevStart+=4;renderCardPreview();};
   $('pdfBtn').onclick=makePdf;$('printBtn').onclick=printCards;
   $('prevOn').onchange=function(){S.prevOn=this.checked;saveS();applyPreview();};
+  $('logoCheck').onclick=function(){var v=phoneLogoParam(),m=$('logoMsg');if(!v){m.textContent='No logo set yet. Upload one in the Cards tab (or Settings, TV logo) or type an address above.';return;}
+    if(/^\s*(javascript|data|vbscript):/i.test(v)){m.textContent='That address is not allowed.';return;}
+    m.textContent='Checking '+v+' …';var im=new Image(),done=false,t=setTimeout(function(){if(!done){done=true;m.textContent='No answer. Check the address.';}},8000);
+    im.onload=function(){if(done)return;done=true;clearTimeout(t);m.textContent='Found it. Phones will show this logo ('+im.naturalWidth+' x '+im.naturalHeight+').';};
+    im.onerror=function(){if(done)return;done=true;clearTimeout(t);m.textContent='Not found at '+(/^https?:/.test(v)?v:playBase().replace(/[^\/]*$/,'')+v)+'. Upload logo.png to GitHub in the same folder as bingo-night.html, or fix the address. (Opened from a file on your computer? Use your GitHub address.)';};
+    im.src=v+(v.indexOf('?')<0?'?':'&')+'t='+Date.now();};
   $('phoneLogo').oninput=function(){S.phoneLogo=this.value.trim();saveS();renderPaperless();};
   $('logoDl').onclick=function(){var lg=kvGet('bg_tvlogo','')||kvGet('bg_logo','');if(!lg){toast('Upload a logo first (Settings, TV logo, or the Cards tab).');return;}var a=document.createElement('a');a.href=lg;a.download='logo.png';document.body.appendChild(a);a.click();document.body.removeChild(a);toast('Saved as logo.png. Upload it to GitHub next to bingo-night.html.');};
   $('joinAddr').oninput=function(){S.joinAddr=this.value.trim();saveS();publish(null);};
