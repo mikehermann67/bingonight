@@ -469,6 +469,12 @@ body.playmode #hostApp,body.playmode #tv,body.playmode #printRoot,body.playmode 
               <input type="text" id="dealerUrl" placeholder="Paste your Apps Script web app URL">
               <div class="chk-row" style="margin-top:8px"><button class="btn small outline" id="dealerTest">Test dealer</button><button class="btn small outline" id="dealerCopy">Copy dealer script</button></div>
               <div class="hint" id="dealerMsg"></div>
+              <label class="fl" for="joinAddr">Short address to show on the TV (optional)</label>
+              <input type="text" id="joinAddr" placeholder="e.g. bandbtrivia.com/bingo">
+              <label class="fl" for="entryUrl">Entry link (put this behind a button on that page)</label>
+              <input type="text" id="entryUrl" readonly>
+              <div class="chk-row" style="margin-top:8px"><button class="btn small outline" id="entryCopy">Copy entry link</button></div>
+              <div class="hint">The QR code still opens each player's card directly. The short address is for anyone who cannot scan: they open your page, tap the button, and type the set code shown on the TV.</div>
             </div>
           </div>
           <div class="hint">Phone cards are numbered from 1001 up. To check one, type its number into the Card checker like a paper card. When someone calls bingo, ask them to show the BINGO screen on their phone: it has a live clock and the card number. With a card dealer set up, every phone is dealt the next number in order (1001, 1002, 1003…), so no two phones ever share a card. Without one, numbers are random and two phones can occasionally match. Setup: open your Apps Script, paste the dealer script (button above), then Deploy, Manage deployments, edit, New version. Paste the web app URL here.</div>
@@ -685,7 +691,7 @@ function makeSeed(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<
 
 /* ---------------- Settings & game state ---------------- */
 var DEF={eventName:'',theme:'casino',custom:{bg1:'#10223f',bg2:'#2b5aa8',ac:'#ffd54a'},ambient:'auto',nick:true,mixSec:2.5,autoSec:12,
-  soundWhere:'tv',vol:0.8,voice:true,voiceRep:true,seed:'',cardCount:50,perPage:2,cardColor:false,freeText:'FREE',logoFree:false,footer:'',winLimit:1,maxCalls:75,tvLogoSize:'m',waitMusic:true,winFx:true,dealer:'',drawStyle:'hall',tension:true,prevOn:true,logoVer:0,
+  soundWhere:'tv',vol:0.8,voice:true,voiceRep:true,seed:'',cardCount:50,perPage:2,cardColor:false,freeText:'FREE',logoFree:false,footer:'',winLimit:1,maxCalls:75,tvLogoSize:'m',waitMusic:true,winFx:true,dealer:'',joinAddr:'',drawStyle:'hall',tension:true,prevOn:true,logoVer:0,
   plan:[{pattern:'line',custom:'',prize:''},{pattern:'corners',custom:'',prize:''},{pattern:'x',custom:'',prize:''},{pattern:'frame',custom:'',prize:''},{pattern:'blackout',custom:'',prize:''}]};
 var S=(function(){var s=kvGet('bg_settings',{}),o={},k;for(k in DEF)o[k]=DEF[k];for(k in s)o[k]=s[k];
   if(!o.seed)o.seed=makeSeed();if(!o.plan||!o.plan.length)o.plan=DEF.plan.slice();
@@ -799,11 +805,12 @@ var chan=null;try{if(window.BroadcastChannel)chan=new BroadcastChannel('bg_displ
 var hostSeq=0;
 function playBase(){return location.href.split('?')[0].split('#')[0];}
 function dealerParam(){var u=(S.dealer||'').trim();if(!u)return '';var m=u.match(/^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);return m?m[1]:u;}
+function entryUrl(){var d=dealerParam();return playBase()+'?play=1&e='+encodeURIComponent(S.eventName||'')+'&f='+encodeURIComponent(S.freeText||'FREE')+(d?'&d='+encodeURIComponent(d):'');}
 function playUrl(){var d=dealerParam();return playBase()+'?play=1&s='+encodeURIComponent(S.seed)+'&e='+encodeURIComponent(S.eventName||'')+'&f='+encodeURIComponent(S.freeText||'FREE')+(d?'&d='+encodeURIComponent(d):'');}
 function drawQr(cv,text,px){try{var q=qrcode(0,'M');q.addData(text);q.make();var n=q.getModuleCount(),cell=Math.max(2,Math.floor(px/(n+8))),sz=cell*(n+8),g;cv.width=sz;cv.height=sz;g=cv.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,sz,sz);g.fillStyle='#000';for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))g.fillRect((c+4)*cell,(r+4)*cell,cell,cell);return true;}catch(e){return false;}}
 function tvCfg(){return {eventName:S.eventName,theme:S.theme,custom:S.custom,ambient:S.ambient,nick:S.nick,soundWhere:S.soundWhere,vol:S.vol,voice:S.voice,voiceRep:S.voiceRep,
-  logoVer:S.logoVer,round:G.round,rounds:S.plan.length,row:rowOf(G.round),winLimit:S.winLimit,maxCalls:S.maxCalls,tvLogoSize:S.tvLogoSize,waitMusic:S.waitMusic,winFx:S.winFx,drawStyle:S.drawStyle,tension:S.tension,prog:Math.min(1,G.called.length/Math.max(1,S.maxCalls||75)),join:JOIN.on,joinUrl:JOIN.on?playUrl():'',joinBase:playBase().replace(/^https?:\/\//,'')+'?play=1'+(dealerParam()?'&d='+encodeURIComponent(dealerParam()):''),joinSet:S.seed};}
+  logoVer:S.logoVer,round:G.round,rounds:S.plan.length,row:rowOf(G.round),winLimit:S.winLimit,maxCalls:S.maxCalls,tvLogoSize:S.tvLogoSize,waitMusic:S.waitMusic,winFx:S.winFx,drawStyle:S.drawStyle,tension:S.tension,prog:Math.min(1,G.called.length/Math.max(1,S.maxCalls||75)),join:JOIN.on,joinUrl:JOIN.on?playUrl():'',joinBase:(S.joinAddr||'').trim().replace(/^https?:\/\//,'').replace(/\/$/,'')||(playBase().replace(/^https?:\/\//,'')+'?play=1'+(dealerParam()?'&d='+encodeURIComponent(dealerParam()):'')),joinSet:S.seed};}
 function publish(evt){var m={seq:Math.max(Date.now(),hostSeq+1),evt:evt||null,game:G,cfg:tvCfg()};hostSeq=m.seq;kvSet('bg_msg',m);try{if(chan)chan.postMessage(m);}catch(e){}}
 
 if(IS_TV){document.documentElement.className+=' tvroot';document.addEventListener('DOMContentLoaded',function(){document.body.classList.add('tvmode');});}
@@ -941,7 +948,7 @@ function buildPages(){var per=+S.perPage||2,L=LAYOUT[per]||LAYOUT[2],pages=[],i,
   for(i=1;i<=S.cardCount;i+=per){pg=el('div','pg');for(k=0;k<per&&i+k<=S.cardCount;k++){var c=buildCard(i+k,L.u);c.style.left=L.pos[k][0]+'px';c.style.top=L.pos[k][1]+'px';pg.appendChild(c);}pages.push(pg);}
   return pages;}
 var DEALER_GS="function doGet(e){\n  var p=(e&&e.parameter)||{};\n  if(!p.deal)return ContentService.createTextOutput('ok');\n  var lock=LockService.getScriptLock();lock.waitLock(10000);\n  var out;\n  try{\n    var props=PropertiesService.getScriptProperties();\n    var key='bingo_'+String(p.deal).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);\n    var n=Number(props.getProperty(key)||1000)+1;\n    props.setProperty(key,String(n));\n    out={ok:true,n:n};\n  }finally{lock.releaseLock();}\n  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);\n}\n";
-function renderPaperless(){if(document.activeElement!==$('dealerUrl'))$('dealerUrl').value=S.dealer||'';var u=playUrl(),w=$('plWarn');$('plUrl').value=u;drawQr($('plQr'),u,380);
+function renderPaperless(){if(document.activeElement!==$('dealerUrl'))$('dealerUrl').value=S.dealer||'';if(document.activeElement!==$('joinAddr'))$('joinAddr').value=S.joinAddr||'';$('entryUrl').value=entryUrl();var u=playUrl(),w=$('plWarn');$('plUrl').value=u;drawQr($('plQr'),u,380);
   w.textContent=location.protocol==='file:'?'This page is open from a file on your computer, so phones cannot reach it. Upload it to GitHub Pages and open it from there.':'';}
 function updJoinBtns(){var t=JOIN.on?'📱 Hide join QR on TV':'📱 Show join QR on TV';$('joinBtn').textContent=t;$('plJoinTv').textContent=JOIN.on?'📱 Hide on TV':'📱 Show on TV';}
 function toggleJoin(){JOIN.on=!JOIN.on;publish(null);updJoinBtns();if(JOIN.on)toast('The TV is showing the scan-to-play code. It hides when you draw the first ball.');}
@@ -1016,6 +1023,8 @@ function hostInit(){
   $('prevNext').onclick=function(){if(prevStart+4<=S.cardCount)prevStart+=4;renderCardPreview();};
   $('pdfBtn').onclick=makePdf;$('printBtn').onclick=printCards;
   $('prevOn').onchange=function(){S.prevOn=this.checked;saveS();applyPreview();};
+  $('joinAddr').oninput=function(){S.joinAddr=this.value.trim();saveS();publish(null);};
+  $('entryCopy').onclick=function(){var u=$('entryUrl').value;if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){toast('Entry link copied.');},function(){$('entryUrl').select();toast('Press Ctrl+C to copy.');});else{$('entryUrl').select();toast('Press Ctrl+C to copy.');}};
   $('dealerUrl').oninput=function(){S.dealer=this.value.trim();saveS();renderPaperless();$('dealerMsg').textContent='';};
   $('dealerCopy').onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(DEALER_GS).then(function(){toast('Dealer script copied. Paste it into your Apps Script.');},function(){toast('Could not copy.');});else toast('Copy is not available here.');};
   $('dealerTest').onclick=function(){var u=(S.dealer||'').trim(),m=$('dealerMsg');if(!/^https?:\/\//.test(u)){m.textContent='Paste your web app URL first.';return;}m.textContent='Testing…';
@@ -1317,7 +1326,7 @@ function playInit(){
   var seed=(qget('s')||'').trim().toUpperCase(),ev=qget('e'),free=qget('f')||'FREE';
   document.title=(ev||'Bingo Night')+' | My card';
   if(!seed){$('plEnter').style.display='flex';
-    var go=function(){var c=$('plCode').value.trim().toUpperCase();if(!c)return;var d=qget('d');location.href=location.href.split('?')[0].split('#')[0]+'?play=1&s='+encodeURIComponent(c)+(d?'&d='+encodeURIComponent(d):'');};
+    var go=function(){var c=$('plCode').value.trim().toUpperCase();if(!c)return;var d=qget('d'),e2=qget('e'),f2=qget('f');location.href=location.href.split('?')[0].split('#')[0]+'?play=1&s='+encodeURIComponent(c)+(e2?'&e='+encodeURIComponent(e2):'')+(f2?'&f='+encodeURIComponent(f2):'')+(d?'&d='+encodeURIComponent(d):'');};
     $('plGo').onclick=go;$('plCode').onkeydown=function(e){if(e.key==='Enter')go();};return;}
   $('plMain').style.display='flex';$('plEv').textContent=ev||'Bingo Night';
   var key='bgp_'+seed,st=kvGet(key,null);
