@@ -204,7 +204,7 @@ body.tvmode #hostApp{display:none}
 #stage canvas{position:absolute}
 #ambCv{left:0;top:0;width:1920px;height:1080px;pointer-events:none}
 #tvHeader{position:absolute;left:0;top:0;width:1920px;height:104px;display:flex;align-items:center;gap:26px;padding:0 48px;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.1));border-bottom:3px solid var(--ac)}
-#tvLogo{max-height:76px;max-width:220px;object-fit:contain;display:none}
+#tvLogo{max-height:var(--lh,76px);max-width:calc(var(--lh,76px)*3);object-fit:contain;display:none}
 #tvEvent{flex:1;font-family:'Anton',sans-serif;font-size:60px;letter-spacing:.02em;color:var(--ac);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 3px 0 rgba(0,0,0,.35)}
 #tvRound{text-align:right}
 #tvRound .r1{font-family:'Anton',sans-serif;font-size:48px;line-height:1}
@@ -256,6 +256,7 @@ body.tvmode #hostApp{display:none}
 #tvWinner.on{display:flex}
 #tvEnd{position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(0,0,0,.55),rgba(0,0,0,.9));text-align:center}
 #tvEnd.on{display:flex}
+#tvEndLogo{max-height:220px;max-width:560px;object-fit:contain;display:none;margin-bottom:24px}
 #tvEnd .eg1{font-family:'Anton',sans-serif;font-size:260px;line-height:1;letter-spacing:.04em;color:var(--ac);text-shadow:0 8px 0 rgba(0,0,0,.45)}
 #tvEnd .eg2{font-family:'Anton',sans-serif;font-size:84px;letter-spacing:.05em;color:#fff;margin-top:6px}
 #tvEnd .eg3{margin-top:44px;font-size:38px;font-weight:700;line-height:1.5;color:rgba(255,255,255,.92);max-width:1500px}
@@ -424,6 +425,11 @@ body.tvmode.nocursor{cursor:none}
           <label class="fl" for="ambient">Background animation</label>
           <select id="ambient"><option value="auto">Match the theme</option><option value="none">None</option><option value="sparkle">Sparkles</option><option value="snow">Snow</option></select>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="nickOn"> Show classic call names (“Legs eleven”, “Two little ducks”…)</label>
+          <label class="fl">TV logo (top-left of the TV screen and the Game Over screen)</label>
+          <div class="chk-row"><input type="file" id="tvLogoFile" accept="image/*"><button class="btn small outline" id="tvLogoClear">Remove</button></div>
+          <div class="hint" id="tvLogoNote"></div>
+          <label class="fl" for="tvLogoSize">Logo size on the TV</label>
+          <select id="tvLogoSize"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select>
         </div>
         <div class="panel">
           <h3>Ball roller</h3>
@@ -478,7 +484,7 @@ body.tvmode.nocursor{cursor:none}
   </div>
   <div id="fly"></div>
   <div id="tvBanner"></div>
-  <div id="tvEnd"><div class="eg1">GAME OVER</div><div class="eg2">Thanks for playing!</div><div class="eg3" id="tvEndList"></div></div>
+  <div id="tvEnd"><img id="tvEndLogo" alt=""><div class="eg1">GAME OVER</div><div class="eg2">Thanks for playing!</div><div class="eg3" id="tvEndList"></div></div>
   <div id="tvWinner"><div class="big">BINGO!</div><div class="w1" id="wCard"></div><div class="w2" id="wInfo"></div></div>
   <canvas id="confetti"></canvas>
   <div id="soundHint">🔊 Click anywhere to turn on sound</div>
@@ -574,7 +580,7 @@ function makeSeed(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<
 
 /* ---------------- Settings & game state ---------------- */
 var DEF={eventName:'',theme:'casino',custom:{bg1:'#10223f',bg2:'#2b5aa8',ac:'#ffd54a'},ambient:'auto',nick:true,mixSec:2.5,autoSec:12,
-  soundWhere:'tv',vol:0.8,voice:true,voiceRep:true,seed:'',cardCount:50,perPage:2,cardColor:false,freeText:'FREE',logoFree:false,footer:'',winLimit:1,maxCalls:75,prevOn:true,logoVer:0,
+  soundWhere:'tv',vol:0.8,voice:true,voiceRep:true,seed:'',cardCount:50,perPage:2,cardColor:false,freeText:'FREE',logoFree:false,footer:'',winLimit:1,maxCalls:75,tvLogoSize:'m',prevOn:true,logoVer:0,
   plan:[{pattern:'line',custom:'',prize:''},{pattern:'corners',custom:'',prize:''},{pattern:'x',custom:'',prize:''},{pattern:'frame',custom:'',prize:''},{pattern:'blackout',custom:'',prize:''}]};
 var S=(function(){var s=kvGet('bg_settings',{}),o={},k;for(k in DEF)o[k]=DEF[k];for(k in s)o[k]=s[k];
   if(!o.seed)o.seed=makeSeed();if(!o.plan||!o.plan.length)o.plan=DEF.plan.slice();
@@ -626,7 +632,7 @@ function audioWin(cfg){if(!soundAllowed(cfg)||!ac())return;setVol(cfg.vol);sfxFa
 var chan=null;try{if(window.BroadcastChannel)chan=new BroadcastChannel('bg_display');}catch(e){}
 var hostSeq=0;
 function tvCfg(){return {eventName:S.eventName,theme:S.theme,custom:S.custom,ambient:S.ambient,nick:S.nick,soundWhere:S.soundWhere,vol:S.vol,voice:S.voice,voiceRep:S.voiceRep,
-  logoVer:S.logoVer,round:G.round,rounds:S.plan.length,row:rowOf(G.round),winLimit:S.winLimit,maxCalls:S.maxCalls};}
+  logoVer:S.logoVer,round:G.round,rounds:S.plan.length,row:rowOf(G.round),winLimit:S.winLimit,maxCalls:S.maxCalls,tvLogoSize:S.tvLogoSize};}
 function publish(evt){var m={seq:Math.max(Date.now(),hostSeq+1),evt:evt||null,game:G,cfg:tvCfg()};hostSeq=m.seq;kvSet('bg_msg',m);try{if(chan)chan.postMessage(m);}catch(e){}}
 
 if(IS_TV){document.documentElement.className+=' tvroot';document.addEventListener('DOMContentLoaded',function(){document.body.classList.add('tvmode');});}
@@ -775,9 +781,10 @@ function makePdf(){if(!window.html2canvas||!window.jspdf){$('pdfMsg').innerHTML=
   setTimeout(next,60);}
 function printCards(){var root=$('printRoot');root.innerHTML='';buildPages().forEach(function(p){root.appendChild(p);});document.body.classList.add('printing');
   setTimeout(function(){window.print();setTimeout(function(){document.body.classList.remove('printing');root.innerHTML='';},500);},250);}
-function loadLogo(file){if(!file)return;var fr=new FileReader();fr.onload=function(){var img=new Image();img.onload=function(){var max=420,s=Math.min(1,max/Math.max(img.width,img.height)),cv=document.createElement('canvas');
+function updTvLogoNote(){var n=$('tvLogoNote');if(!n)return;var t=kvGet('bg_tvlogo',''),c=kvGet('bg_logo','');n.textContent=t?'Using your TV logo.':(c?'No TV logo uploaded, so the card logo is shown on the TV.':'No logo yet. Pick an image file (PNG with a clear background looks best).');}
+function loadLogo(file,key){key=key||'bg_logo';if(!file)return;var fr=new FileReader();fr.onload=function(){var img=new Image();img.onload=function(){var max=420,s=Math.min(1,max/Math.max(img.width,img.height)),cv=document.createElement('canvas');
     cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-    if(kvSet('bg_logo',cv.toDataURL('image/png'))){S.logoVer=Date.now();saveS();publish(null);renderCardPreview();toast('Logo added.');}else toast('That logo is too large to store. Try a smaller image.');};img.src=fr.result;};fr.readAsDataURL(file);}
+    if(kvSet(key,cv.toDataURL('image/png'))){S.logoVer=Date.now();saveS();publish(null);renderCardPreview();updTvLogoNote();toast(key==='bg_tvlogo'?'TV logo added.':'Logo added.');}else toast('That logo is too large to store. Try a smaller image.');};img.src=fr.result;};fr.readAsDataURL(file);}
 
 /* ---------- render all / tabs ---------- */
 function renderAll(){renderCaller();renderMasterBoard();renderRound();renderChecker();renderWinners();renderPlan();}
@@ -791,7 +798,7 @@ function syncSettingsUI(){$('eventName').value=S.eventName;$('theme').value=S.th
   $('cBg1').value=S.custom.bg1;$('cBg2').value=S.custom.bg2;$('cAc').value=S.custom.ac;$('ambient').value=S.ambient;$('nickOn').checked=!!S.nick;
   $('mixSec').value=String(S.mixSec);$('soundWhere').value=S.soundWhere;$('vol').value=S.vol;$('voiceOn').checked=!!S.voice;$('voiceRep').checked=!!S.voiceRep;
   $('autoSec').value=S.autoSec;$('seed').value=S.seed;$('cardCount').value=S.cardCount;$('perPage').value=String(S.perPage);$('freeText').value=S.freeText;
-  $('logoFree').checked=!!S.logoFree;$('cardColor').checked=!!S.cardColor;$('footer').value=S.footer;$('prevOn').checked=!!S.prevOn;}
+  $('tvLogoSize').value=S.tvLogoSize||'m';updTvLogoNote();$('logoFree').checked=!!S.logoFree;$('cardColor').checked=!!S.cardColor;$('footer').value=S.footer;$('prevOn').checked=!!S.prevOn;}
 function applyPreview(){var on=!!S.prevOn;$('prevWrap').style.display=on?'block':'none';$('prevHint').style.display=on?'none':'block';
   if(on&&!$('tvPreview').getAttribute('src'))$('tvPreview').setAttribute('src',location.href.split('?')[0].split('#')[0]+'?display=1&mute=1&preview=1');}
 
@@ -821,7 +828,10 @@ function hostInit(){
   $('footer').oninput=function(){S.footer=this.value;saveS();renderCardPreview();};
   $('eventName').addEventListener('input',function(){if($('view-cards').classList.contains('active'))renderCardPreview();});
   $('logoFile').onchange=function(){loadLogo(this.files&&this.files[0]);this.value='';};
-  $('logoClear').onclick=function(){try{localStorage.removeItem('bg_logo');}catch(e){}S.logoVer=Date.now();saveS();publish(null);renderCardPreview();};
+  $('tvLogoFile').onchange=function(){loadLogo(this.files&&this.files[0],'bg_tvlogo');this.value='';};
+  $('tvLogoClear').onclick=function(){try{localStorage.removeItem('bg_tvlogo');}catch(e){}S.logoVer=Date.now();saveS();publish(null);updTvLogoNote();};
+  $('tvLogoSize').onchange=function(){S.tvLogoSize=this.value;saveS();publish(null);};
+  $('logoClear').onclick=function(){try{localStorage.removeItem('bg_logo');}catch(e){}S.logoVer=Date.now();saveS();publish(null);renderCardPreview();updTvLogoNote();};
   $('prevPrev').onclick=function(){prevStart=Math.max(1,prevStart-4);renderCardPreview();};
   $('prevNext').onclick=function(){if(prevStart+4<=S.cardCount)prevStart+=4;renderCardPreview();};
   $('pdfBtn').onclick=makePdf;$('printBtn').onclick=printCards;
@@ -1005,7 +1015,9 @@ function tvPaintInfo(){var cfg=TV.cfg,g=TV.game;if(!cfg||!g)return;var row=cfg.r
 function tvApplyCfg(cfg){TV.cfg=cfg;var th=cfg.theme==='custom'?{bg1:cfg.custom.bg1,bg2:cfg.custom.bg2,ac:cfg.custom.ac,tx:'#ffffff',amb:'none'}:(THEMES[cfg.theme]||THEMES.casino),st=$('stage');
   st.style.setProperty('--bg1',th.bg1);st.style.setProperty('--bg2',th.bg2);st.style.setProperty('--ac',th.ac);st.style.setProperty('--tx',th.tx);cage.ac=th.ac;
   var amb=cfg.ambient==='auto'||!cfg.ambient?th.amb:cfg.ambient;if(amb!==TV.amb){TV.amb=amb;ambInit();}
-  if(cfg.logoVer!==TV.logoVer){TV.logoVer=cfg.logoVer;var lg=kvGet('bg_logo',''),im=$('tvLogo');if(lg){im.src=lg;im.style.display='block';}else{im.removeAttribute('src');im.style.display='none';}}}
+  st.style.setProperty('--lh',({s:56,m:76,l:98}[cfg.tvLogoSize]||76)+'px');
+  if(cfg.logoVer!==TV.logoVer){TV.logoVer=cfg.logoVer;var lg=kvGet('bg_tvlogo','')||kvGet('bg_logo',''),im=$('tvLogo'),im2=$('tvEndLogo');
+    if(lg){im.src=lg;im.style.display='block';im2.src=lg;im2.style.display='block';}else{im.removeAttribute('src');im.style.display='none';im2.removeAttribute('src');im2.style.display='none';}}}
 
 /* ---------- cage <-> state sync ---------- */
 function tvSyncCage(dropBack){var shownSet={},i;for(i=0;i<TV.shown.length;i++)shownSet[TV.shown[i]]=1;
