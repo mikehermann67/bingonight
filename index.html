@@ -254,6 +254,12 @@ body.tvmode #hostApp{display:none}
 #tvBanner small{display:block;font-family:'Work Sans',sans-serif;font-size:34px;font-weight:700;letter-spacing:.04em;margin-top:6px}
 #tvWinner{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(0,0,0,.45),rgba(0,0,0,.85));text-align:center}
 #tvWinner.on{display:flex}
+#tvEnd{position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(0,0,0,.55),rgba(0,0,0,.9));text-align:center}
+#tvEnd.on{display:flex}
+#tvEnd .eg1{font-family:'Anton',sans-serif;font-size:260px;line-height:1;letter-spacing:.04em;color:var(--ac);text-shadow:0 8px 0 rgba(0,0,0,.45)}
+#tvEnd .eg2{font-family:'Anton',sans-serif;font-size:84px;letter-spacing:.05em;color:#fff;margin-top:6px}
+#tvEnd .eg3{margin-top:44px;font-size:38px;font-weight:700;line-height:1.5;color:rgba(255,255,255,.92);max-width:1500px}
+#tvEnd .eg3 b{color:var(--ac)}
 #tvWinner .big{font-family:'Anton',sans-serif;font-size:360px;line-height:.95;letter-spacing:.04em;background:linear-gradient(90deg,#ff4d6d,#ffcf4a,#4ade80,#38bdf8,#c084fc,#ff4d6d);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rainbow 2.2s linear infinite,popIn .8s cubic-bezier(.2,1.6,.4,1)}
 @keyframes rainbow{to{background-position:300% 0}}
 @keyframes popIn{0%{transform:scale(.2) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
@@ -306,6 +312,11 @@ body.tvmode.nocursor{cursor:none}
           <button class="bingo-btn" id="bingoBtn">🎉 BINGO CALLED!</button>
           <div id="heldNote" class="held-note" style="display:none"></div>
           <button class="btn block" id="resumeBtn" style="display:none;margin-top:10px">▶ Resume game</button>
+          <div class="row2" id="overBtns" style="display:none;margin-top:10px">
+            <button class="btn secondary" id="reopenBtn">↩ Reopen game</button>
+            <button class="btn" id="newGameBtn">Start new game</button>
+          </div>
+          <button class="btn small danger" id="endGame" style="margin-top:14px;width:100%">⏹ End game</button>
         </div>
 
         <div class="panel">
@@ -317,6 +328,8 @@ body.tvmode.nocursor{cursor:none}
           <div class="pat-row"><div class="pgrid" id="patMini"></div><div id="patEditHost"></div></div>
           <label class="fl" for="winLimit">Winners in this round</label>
           <select id="winLimit"></select>
+          <label class="fl" for="maxCalls">Balls to call per round</label>
+          <select id="maxCalls"></select>
           <div class="round-nav">
             <button class="btn small outline" id="restartRound">↺ Restart round</button>
             <button class="btn small" id="nextRound">Next round ▶</button>
@@ -465,6 +478,7 @@ body.tvmode.nocursor{cursor:none}
   </div>
   <div id="fly"></div>
   <div id="tvBanner"></div>
+  <div id="tvEnd"><div class="eg1">GAME OVER</div><div class="eg2">Thanks for playing!</div><div class="eg3" id="tvEndList"></div></div>
   <div id="tvWinner"><div class="big">BINGO!</div><div class="w1" id="wCard"></div><div class="w2" id="wInfo"></div></div>
   <canvas id="confetti"></canvas>
   <div id="soundHint">🔊 Click anywhere to turn on sound</div>
@@ -560,7 +574,7 @@ function makeSeed(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<
 
 /* ---------------- Settings & game state ---------------- */
 var DEF={eventName:'',theme:'casino',custom:{bg1:'#10223f',bg2:'#2b5aa8',ac:'#ffd54a'},ambient:'auto',nick:true,mixSec:2.5,autoSec:12,
-  soundWhere:'tv',vol:0.8,voice:true,voiceRep:true,seed:'',cardCount:50,perPage:2,cardColor:false,freeText:'FREE',logoFree:false,footer:'',winLimit:1,prevOn:true,logoVer:0,
+  soundWhere:'tv',vol:0.8,voice:true,voiceRep:true,seed:'',cardCount:50,perPage:2,cardColor:false,freeText:'FREE',logoFree:false,footer:'',winLimit:1,maxCalls:75,prevOn:true,logoVer:0,
   plan:[{pattern:'line',custom:'',prize:''},{pattern:'corners',custom:'',prize:''},{pattern:'x',custom:'',prize:''},{pattern:'frame',custom:'',prize:''},{pattern:'blackout',custom:'',prize:''}]};
 var S=(function(){var s=kvGet('bg_settings',{}),o={},k;for(k in DEF)o[k]=DEF[k];for(k in s)o[k]=s[k];
   if(!o.seed)o.seed=makeSeed();if(!o.plan||!o.plan.length)o.plan=DEF.plan.slice();
@@ -612,7 +626,7 @@ function audioWin(cfg){if(!soundAllowed(cfg)||!ac())return;setVol(cfg.vol);sfxFa
 var chan=null;try{if(window.BroadcastChannel)chan=new BroadcastChannel('bg_display');}catch(e){}
 var hostSeq=0;
 function tvCfg(){return {eventName:S.eventName,theme:S.theme,custom:S.custom,ambient:S.ambient,nick:S.nick,soundWhere:S.soundWhere,vol:S.vol,voice:S.voice,voiceRep:S.voiceRep,
-  logoVer:S.logoVer,round:G.round,rounds:S.plan.length,row:rowOf(G.round),winLimit:S.winLimit};}
+  logoVer:S.logoVer,round:G.round,rounds:S.plan.length,row:rowOf(G.round),winLimit:S.winLimit,maxCalls:S.maxCalls};}
 function publish(evt){var m={seq:Math.max(Date.now(),hostSeq+1),evt:evt||null,game:G,cfg:tvCfg()};hostSeq=m.seq;kvSet('bg_msg',m);try{if(chan)chan.postMessage(m);}catch(e){}}
 
 if(IS_TV){document.documentElement.className+=' tvroot';document.addEventListener('DOMContentLoaded',function(){document.body.classList.add('tvmode');});}
@@ -630,8 +644,9 @@ function patOptions(){return PRESETS.map(function(p){return '<option value="'+p.
 
 /* ---------- actions ---------- */
 function drawBall(){
-  if(G.held){toast(G.held==='bingo'?'A bingo is being checked. Resume the game first.':'The game is paused. Press Resume.');return;}
+  if(G.held){toast(G.held==='bingo'?'A bingo is being checked. Resume the game first.':(G.held==='over'?'The game has ended. Press Reopen game to keep calling.':'The game is paused. Press Resume.'));return;}
   if(Date.now()<lockUntil)return;
+  if(G.called.length>=S.maxCalls){toast('You have reached '+S.maxCalls+' calls. Raise "Balls to call per round" to keep going.');return;}
   var left=remainingNums();if(!left.length){toast('All 75 numbers have been called!');return;}
   var n=left[randInt(left.length)],mix=Math.round(S.mixSec*1000);
   G.called.push(n);saveG();
@@ -646,8 +661,12 @@ function toggleNumber(n){var i=G.called.indexOf(n);
   renderAll();}
 function undoCall(){if(!G.called.length)return;G.called.pop();saveG();lockUntil=0;publish({type:'undo'});renderAll();}
 function setHeld(r){G.held=r;saveG();}
-function bingoCalled(){if(G.held==='bingo')return;setHeld('bingo');publish({type:'bingo'});if(hostSound())audioAlert(tvCfg());showTab('game');renderAll();setTimeout(function(){var c=$('chkNum');if(c){c.focus();c.select();}},50);}
-function togglePause(){if(G.held==='bingo')return;if(G.held==='pause')resumeGame();else{setHeld('pause');publish({type:'pause'});renderAll();}}
+function bingoCalled(){if(G.held==='bingo'||G.held==='over')return;setHeld('bingo');publish({type:'bingo'});if(hostSound())audioAlert(tvCfg());showTab('game');renderAll();setTimeout(function(){var c=$('chkNum');if(c){c.focus();c.select();}},50);}
+function togglePause(){if(G.held==='bingo'||G.held==='over')return;if(G.held==='pause')resumeGame();else{setHeld('pause');publish({type:'pause'});renderAll();}}
+function endGame(){if(G.held==='over')return;if(!confirm('End the game? The TV shows a Game Over screen. You can reopen the game afterwards.'))return;
+  setHeld('over');$('autoOn').checked=false;publish({type:'end'});renderAll();}
+function newGame(){if(!confirm('Start a new game? This clears the called numbers and ALL winners and goes back to Round 1.'))return;
+  G.round=0;G.called=[];G.winners=[];G.held=null;lockUntil=0;saveG();publish({type:'reset'});renderAll();}
 function resumeGame(){setHeld(null);publish({type:'resume'});renderAll();}
 function restartRound(){if(G.called.length&&!confirm('Restart this round? The called numbers are cleared (winners are kept).'))return;G.called=[];G.held=null;lockUntil=0;saveG();publish({type:'reset'});renderAll();}
 function nextRound(){if(G.called.length&&!confirm('Start the next round? This clears the called numbers (winners are kept).'))return;
@@ -662,16 +681,20 @@ function removeWinner(id){G.winners=G.winners.filter(function(w){return w.id!==i
 function renderCaller(){
   var last=G.called[G.called.length-1];setBall($('hostBall'),last);
   $('hostNick').textContent=(S.nick&&last&&NICK[last])?NICK[last]:'';
-  $('hostCount').textContent='Ball '+G.called.length+' of 75 · '+(75-G.called.length)+' left';
+  var mx=S.maxCalls||75,lim=Math.max(0,mx-G.called.length);
+  $('hostCount').textContent='Ball '+G.called.length+' of '+mx+' · '+lim+' left';
   var prev=G.called.slice(0,-1).slice(-12).reverse();$('hostRecent').innerHTML=prev.map(chipHTML).join('');
   var locked=Date.now()<lockUntil;
-  $('drawBtn').disabled=!!G.held||locked||G.called.length>=75;
-  $('drawBtn').firstChild.textContent=locked?'ROLLING…':(G.called.length>=75?'ALL CALLED':'DRAW A BALL');
+  var atLimit=G.called.length>=mx;
+  $('drawBtn').disabled=!!G.held||locked||atLimit;
+  $('drawBtn').firstChild.textContent=locked?'ROLLING…':(atLimit?(mx>=75?'ALL CALLED':'LIMIT REACHED'):'DRAW A BALL');
   $('undoBtn').disabled=!G.called.length;
-  $('pauseBtn').textContent=G.held==='pause'?'▶ Resume':'⏸ Pause everything';$('pauseBtn').disabled=G.held==='bingo';
-  $('bingoBtn').disabled=G.held==='bingo';
+  $('pauseBtn').textContent=G.held==='pause'?'▶ Resume':'⏸ Pause everything';$('pauseBtn').disabled=G.held==='bingo'||G.held==='over';
+  $('bingoBtn').disabled=G.held==='bingo'||G.held==='over';
+  $('endGame').style.display=G.held==='over'?'none':'block';$('overBtns').style.display=G.held==='over'?'grid':'none';
   var hn=$('heldNote'),rb=$('resumeBtn');
   if(G.held==='bingo'){hn.style.display='block';hn.className='held-note';hn.textContent='🎉 BINGO CALLED. Drawing is paused. Check the card below.';rb.style.display='block';rb.textContent='▶ Not a bingo, resume game';}
+  else if(G.held==='over'){hn.style.display='block';hn.className='held-note pause';hn.textContent='⏹ Game ended. The TV shows GAME OVER and the winners.';rb.style.display='none';}
   else if(G.held==='pause'){hn.style.display='block';hn.className='held-note pause';hn.textContent='⏸ Paused. The TV shows a pause banner.';rb.style.display='block';rb.textContent='▶ Resume game';}
   else{hn.style.display='none';rb.style.display='none';}
 }
@@ -683,7 +706,7 @@ function paintMini(container,frame,edit,onTap){container.className='pgrid'+(edit
   if(edit)container.onclick=function(e){var t=e.target.closest('i');if(!t)return;onTap(+t.getAttribute('data-i'));};else container.onclick=null;}
 function renderRound(){var row=rowOf(G.round);$('roundTitle').textContent='Round '+(G.round+1);$('roundOf').textContent='of '+S.plan.length+' in your game plan';
   if(document.activeElement!==$('prizeIn'))$('prizeIn').value=row.prize||'';
-  $('patSel').value=row.pattern;$('winLimit').value=String(S.winLimit);
+  $('patSel').value=row.pattern;$('winLimit').value=String(S.winLimit);$('maxCalls').value=String(S.maxCalls);
   var fr=framesFor(row);paintMini($('patMini'),fr[miniIdx%fr.length],false);
   var eh=$('patEditHost');eh.innerHTML='';
   if(row.pattern==='custom'){var holder=el('div');eh.appendChild(holder);var cur=parseMask(row.custom||EMPTY_MASK);
@@ -775,6 +798,7 @@ function applyPreview(){var on=!!S.prevOn;$('prevWrap').style.display=on?'block'
 function hostInit(){
   $('patSel').innerHTML=patOptions();$('theme').innerHTML=themeOptions();
   var wl='';for(var i=1;i<=10;i++)wl+='<option value="'+i+'">'+(i===1?'1 winner (round ends at first bingo)':i+' winners')+'</option>';$('winLimit').innerHTML=wl;
+  var mc='',opts=[75,70,60,50,45,40,35,30,25,20,15,10],oi;for(oi=0;oi<opts.length;oi++)mc+='<option value="'+opts[oi]+'">'+(opts[oi]===75?'All 75 balls (full game)':opts[oi]+' balls, then stop')+'</option>';$('maxCalls').innerHTML=mc;
   syncSettingsUI();applyPreview();renderAll();
   var tabs=document.querySelectorAll('.mtab');for(i=0;i<tabs.length;i++)tabs[i].onclick=function(){showTab(this.getAttribute('data-tab'));};
   function upd(key,conv,after){return function(){S[key]=conv?conv(this):this.value;saveS();publish(null);if(after)after();};}
@@ -808,6 +832,8 @@ function hostInit(){
   $('prizeIn').oninput=function(){rowOf(G.round).prize=this.value;saveS();publish(null);renderPlan();};
   $('patSel').onchange=function(){rowOf(G.round).pattern=this.value;saveS();publish(null);renderRound();renderPlan();renderChecker();};
   $('winLimit').onchange=function(){S.winLimit=+this.value;saveS();publish(null);};
+  $('maxCalls').onchange=function(){S.maxCalls=+this.value;saveS();publish(null);renderAll();};
+  $('endGame').onclick=endGame;$('reopenBtn').onclick=resumeGame;$('newGameBtn').onclick=newGame;
   $('addRound').onclick=function(){var l=S.plan[S.plan.length-1];S.plan.push({pattern:l.pattern,custom:l.custom||'',prize:''});saveS();publish(null);renderPlan();renderRound();};
   $('chkBtn').onclick=function(){var n=Math.round(+$('chkNum').value);if(!n||n<1){toast('Type a card number first.');return;}chkNum=n;renderChecker();};
   $('chkNum').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();$('chkBtn').click();}};
@@ -819,7 +845,7 @@ function hostInit(){
   document.addEventListener('keydown',function(e){var tg=(e.target&&e.target.tagName)||'';if(/INPUT|SELECT|TEXTAREA/.test(tg)||e.metaKey||e.ctrlKey||e.altKey)return;
     var k=e.key;if(k===' '||k==='ArrowRight'){e.preventDefault();drawBall();}else if(k==='a'||k==='A'){$('autoOn').checked=!$('autoOn').checked;autoRemain=S.autoSec;}
     else if(k==='z'||k==='Z')undoCall();else if(k==='b'||k==='B')bingoCalled();else if(k==='p'||k==='P')togglePause();else if(k==='r'||k==='R'){if(G.held)resumeGame();}});
-  setInterval(function(){if($('autoOn').checked&&!G.held&&Date.now()>=lockUntil){autoRemain-=0.25;if(autoRemain<=0){drawBall();autoRemain=S.autoSec;}$('autoCount').textContent='next in '+Math.max(0,Math.ceil(autoRemain))+'s';}
+  setInterval(function(){if($('autoOn').checked&&!G.held&&Date.now()>=lockUntil){autoRemain-=0.25;if(autoRemain<=0){if(G.called.length>=S.maxCalls){$('autoOn').checked=false;toast('Auto-draw stopped at '+S.maxCalls+' calls.');}else{drawBall();autoRemain=S.autoSec;}}$('autoCount').textContent='next in '+Math.max(0,Math.ceil(autoRemain))+'s';}
     else $('autoCount').textContent=$('autoOn').checked?(G.held?'(paused)':'rolling…'):'';
     var locked=Date.now()<lockUntil;if(locked!==hostInit.wasLocked){hostInit.wasLocked=locked;renderCaller();}},250);
   setInterval(function(){miniIdx++;var fr=framesFor(rowOf(G.round));if(fr.length>1&&rowOf(G.round).pattern!=='custom')paintMini($('patMini'),fr[miniIdx%fr.length],false);},1000);
@@ -955,7 +981,7 @@ function tvPaintCalled(landed){var shown=TV.shown,set={},i;for(i=0;i<shown.lengt
   $('bigNick').textContent=(TV.cfg&&TV.cfg.nick&&lastN&&NICK[lastN])?NICK[lastN]:'';
   var rec=shown.slice(0,-1).slice(-5).reverse(),h='';for(i=0;i<rec.length;i++)h+='<div class="ball'+(i>0?' old':'')+'" data-c="'+letterOf(rec[i])+'">'+ballHTML(rec[i])+'</div>';
   if(!rec.length)h=shown.length?'':'<div style="opacity:.5;font-size:26px;padding-top:40px">The first ball is about to roll…</div>';
-  document.querySelector('#tvRound .r2').textContent='Ball '+shown.length+' of 75';
+  document.querySelector('#tvRound .r2').textContent='Ball '+shown.length+' of '+((TV.cfg&&TV.cfg.maxCalls)||75);
   var rc=$('tvRecent');if(landed||rc.getAttribute('data-k')!==rec.join(',')){rc.innerHTML=h;}rc.setAttribute('data-k',rec.join(','));
   if(landed){bb.classList.remove('land');void bb.offsetWidth;bb.classList.add('land');var gl=$('bigGlow');gl.classList.remove('on');void gl.offsetWidth;gl.classList.add('on');}}
 function tvPaintInfo(){var cfg=TV.cfg,g=TV.game;if(!cfg||!g)return;var row=cfg.row||{},name=patName(row);
@@ -967,7 +993,12 @@ function tvPaintInfo(){var cfg=TV.cfg,g=TV.game;if(!cfg||!g)return;var row=cfg.r
   var n=TV.shown.length;document.getElementById('tvEvent').title='';
   $('tvEvent').textContent=(cfg.eventName||'BINGO NIGHT');
   var b=$('tvBanner'),winOn=$('tvWinner').classList.contains('on');
-  if(winOn||!g.held){b.className='';b.innerHTML='';}
+  var over=g.held==='over',eg=$('tvEnd');eg.classList.toggle('on',over);
+  if(over){var ws=g.winners.slice().sort(function(a,b2){return a.round-b2.round||a.place-b2.place;}),eh='',wi;
+    for(wi=0;wi<ws.length&&wi<8;wi++){var w=ws[wi];eh+='<div>Round '+(w.round+1)+' · <b>Card #'+esc(w.card)+'</b>'+(w.name?' · '+esc(w.name):'')+'</div>';}
+    if(ws.length>8)eh+='<div>…and '+(ws.length-8)+' more</div>';
+    $('tvEndList').innerHTML=eh||'<div style="opacity:.7">See you next time!</div>';}
+  if(winOn||!g.held||over){b.className='';b.innerHTML='';}
   else if(g.held==='bingo'){b.className='bingo';b.innerHTML='BINGO CALLED!<small>Hold on while we check the card…</small>';}
   else{b.className='pause';b.innerHTML='⏸ PAUSED';}
   var cnt=$('tvCount');if(cnt)cnt.textContent='';}
