@@ -1372,6 +1372,8 @@ function playInit(){
   var wl=null;function keepAwake(){try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){wl=l;},function(){});}catch(e){}}
   keepAwake();document.addEventListener('visibilitychange',keepAwake);
 }
+/* ---------- mini games hook ---------- */
+window.MG_CARDS=function(){var a=[],i;for(i=1;i<=S.cardCount;i++)a.push(i);return a;};
 /* ---------- boot ---------- */
 function boot(){if(IS_PLAY){playInit();}else if(IS_TV){document.body.classList.add('tvmode');tvInit();}else{hostInit();}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
@@ -1394,7 +1396,7 @@ function rid(){var L='abcdefghijkmnpqrstuvwxyz23456789',s='';for(var i=0;i<8;i++
 function shortList(a,n){a=a.slice(0,n);return a;}
 var DEFWHEEL=['Bar tab credit','Free appetizer','Sticker pack','Pick the next song','Bonus bingo card','High five','Free drink','Spin again'];
 var cfg=lget('mg_cfg',{});
-(function(d){for(var k in d)if(cfg[k]===undefined)cfg[k]=d[k];})({db:'',room:rcode(),short:'',phones:true,wheel:DEFWHEEL.join('\n'),removeWin:false,deck:'cards',hlq:'Is the next one higher or lower?',hlitems:'',shellSpeed:'med',pick:12,names:'Team A|Team B',dice:2,gq:'',ga:'',gover:false,prize:'the prize'});
+(function(d){for(var k in d)if(cfg[k]===undefined)cfg[k]=d[k];})({db:'',room:rcode(),short:'',phones:true,wheel:DEFWHEEL.join('\n'),removeWin:false,deck:'cards',hlq:'Is the next one higher or lower?',hlitems:'',shellSpeed:'med',pick:12,names:'Team A|Team B',dice:2,gq:'',ga:'',gover:false,prize:'the prize',cwFrom:'',cwTo:'',cwNoRepeat:true,cwPicked:[],cwPre:false});
 function saveCfg(){lset('mg_cfg',cfg);}
 
 /* ---------- Firebase Realtime Database over REST ---------- */
@@ -1544,7 +1546,7 @@ function injectCss(){
 }
 var HOSTCSS='',PLAYCSS='';
 /* ---------- TV overlay ---------- */
-var TITLES={rps:'Rock Paper Scissors',hl:'Higher or Lower',shell:'Follow the Brain',door:'Pick a Door',guess:'Closest Guess',wheel:'Prize Wheel',dice:'Dice Showdown',lobby:'Mini Games'};
+var TITLES={rps:'Rock Paper Scissors',hl:'Higher or Lower',shell:'Follow the Brain',door:'Pick a Door',guess:'Closest Guess',wheel:'Prize Wheel',cardwheel:'Card Number Wheel',dice:'Dice Showdown',lobby:'Mini Games'};
 var T={seq:0,id:null,ph:null,type:null,S:null,c:{},tm:[],iv:null,dl:0,raf:0,qr:'',cf:[],cfRaf:0};
 var RPSE=['\u270A','\u270B','\u270C\uFE0F'],RPSN=['ROCK','PAPER','SCISSORS'];
 
@@ -1595,7 +1597,7 @@ function buildPhase(S){
   var g=TVG[S.type];if(g)g.build(S,st);
 }
 function updTv(S,c){
-  $('mgHT').textContent=TITLES[S.type]||'Mini Games';
+  $('mgHT').textContent=(TITLES[S.type]||'Mini Games')+(S.who&&S.type!=='cardwheel'?' \u00B7 Card '+S.who+' is playing':'');
   $('mgHI').textContent=c.ph?('Room '+c.room+' \u00B7 '+c.n+' player'+(c.n===1?'':'s')):'';
   var jn=$('mgJn'),show=!!(c.ph&&S.phase==='ready');
   jn.classList.toggle('on',show);
@@ -1820,6 +1822,8 @@ TVG.wheel={
   }
 };
 
+TVG.cardwheel={build:function(S,st){TVG.wheel.build(S,st);if(S.phase==='ready')setTxt('mgWr','Spin for a card number!');if(S.phase==='result')setTxt('mgWr','\uD83C\uDF89 Card '+S.win+' wins!');}};
+
 /* dice */
 var PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function dieHtml(v,cls,idx){
@@ -1867,7 +1871,8 @@ function pub(){
   if(usePh()){var P=S?phoneView(S):{off:1};P.seq=hostSeq;fb('PUT','/state',P,cfg.db,cfg.room).catch(hostErr);}
   updLaunch();updHostStat();
 }
-function newG(type){HClear();CB=null;G={type:type,gid:rid(),id:'',rn:0,phase:'ready',collect:false,got:0,sec:{}};G.id=G.gid;}
+var WHO=0;
+function newG(type){HClear();CB=null;G={who:WHO,type:type,gid:rid(),id:'',rn:0,phase:'ready',collect:false,got:0,sec:{}};G.id=G.gid;}
 function initAlive(){G.alive=usePh()?online():[];G.nAlive=G.alive.length;G.aliveNames=G.alive.map(pname);G.lost=[];G.total0=G.nAlive;}
 function respOf(pid){var r=RESP&&RESP[pid];return (r&&r.g===G.rid)?r.r:undefined;}
 function countGot(){
@@ -2033,14 +2038,50 @@ function wheelSegs(){return String(cfg.wheel||'').split('\n').map(function(s){re
 function startWheel(){var s=wheelSegs();if(s.length<2){hostErr('Add at least 2 entries to the wheel');return;}newG('wheel');G.segs=s;G.from=0;G.to=0;pub();}
 function wheelSpin(){
   var segs=wheelSegs();if(segs.length<2){hostErr('Add at least 2 entries to the wheel');return;}
-  HClear();var n=segs.length,a=Math.PI*2/n,idx=rint(n),off=(rint(1000)/1000-.5)*.7*a,P=Math.PI*2;
+  spinCore(segs,rint(segs.length),function(idx){
+    if(cfg.removeWin){var lines=wheelSegs();lines.splice(idx,1);cfg.wheel=lines.join('\n');saveCfg();}
+  });
+}
+function spinCore(segs,idx,done){
+  HClear();var n=segs.length,a=Math.PI*2/n,off=(rint(1000)/1000-.5)*.7*a,P=Math.PI*2;
   var from=(G.to||0)%P,fin=-Math.PI/2-(idx+.5)*a-off,d=(((fin-from)%P)+P)%P+P*(5+rint(3));
   G.segs=segs;G.from=from;G.to=from+d;G.res=idx;G.dur=6000+rint(1500);G.phase='spin';G.id=G.gid+':'+(++G.rn);pub();renderCtl();
   HTm(function(){
     G.phase='result';pub();
-    if(cfg.removeWin){var lines=wheelSegs();lines.splice(idx,1);cfg.wheel=lines.join('\n');saveCfg();}
+    if(done)done(idx);
     renderCtl();
   },G.dur+400);
+}
+
+/* card number wheel */
+function cardPool(){
+  var a=null;try{if(window.MG_CARDS)a=window.MG_CARDS();}catch(e){}
+  if(!a){a=[];document.querySelectorAll('.bingo-card').forEach(function(c){var n=parseInt(c.dataset.cardNum,10);if(n)a.push(n);});}
+  var f=parseInt(cfg.cwFrom,10),t=parseInt(cfg.cwTo,10);
+  if(f||t){f=f||1;t=t||f;if(t-f>5000)t=f+5000;a=[];for(var i=f;i<=t;i++)a.push(i);}
+  return a;
+}
+function cwSegs(pool,win){
+  var others=shuf(pool.filter(function(x){return x!==win;})).slice(0,win===null?16:15),l=others.map(function(x){return 'Card '+x;}),idx=0;
+  if(win!==null){idx=rint(l.length+1);l.splice(idx,0,'Card '+win);}
+  while(l.length<2)l.push(l[0]||'Card');
+  return {segs:l,idx:idx};
+}
+function launch(t){
+  WHO=0;
+  if(cfg.cwPre&&t!=='cardwheel'&&t!=='wheel'&&t!=='lobby'){startCw();if(G&&G.type==='cardwheel')G.next=t;pub();return;}
+  STARTERS[t]();
+}
+function goNext(){var t=G.next,w=G.win;WHO=w;STARTERS[t]();}
+function startCw(){
+  var pool=cardPool();if(!pool.length){hostErr('No cards found. Make your cards first, or type a From and To range.');return;}
+  newG('cardwheel');G.segs=cwSegs(pool,null).segs;G.from=0;G.to=0;pub();
+}
+function cwSpin(){
+  var pool=cardPool();if(cfg.cwNoRepeat)pool=pool.filter(function(x){return cfg.cwPicked.indexOf(x)<0;});
+  if(!pool.length){hostErr('Every card has been picked. Press Reset picked cards.');return;}
+  var win=pool[rint(pool.length)],r=cwSegs(pool,win);G.win=win;
+  spinCore(r.segs,r.idx,function(){cfg.cwPicked.push(win);saveCfg();});
 }
 
 /* dice */
@@ -2058,7 +2099,7 @@ function diceRoll(){
 
 /* lobby */
 function startLobby(){if(!usePh()){hostErr('Turn on phones and add your database URL first');return;}newG('lobby');G.phase='lobby';G.id=G.gid;pub();}
-function endGame(){HClear();CB=null;G=null;pub();renderCtl();renderTiles();}
+function endGame(){WHO=0;HClear();CB=null;G=null;pub();renderCtl();renderTiles();}
 
 /* ---------- HOST: polling ---------- */
 function poll(){
@@ -2117,14 +2158,15 @@ HOSTCSS='\n'+[
 
 var GAMES=[
  ['rps','\u270A','Rock Paper Scissors'],['hl','\u2195\uFE0F','Higher or Lower'],['shell','\uD83E\uDDE0','Follow the Brain'],['door','\uD83D\uDEAA','Pick a Door'],
- ['guess','\uD83C\uDFAF','Closest Guess'],['wheel','\uD83C\uDFA1','Prize Wheel'],['dice','\uD83C\uDFB2','Dice Showdown']];
-var STARTERS={rps:startRps,hl:startHl,shell:function(){newG('shell');G.round=0;initAlive();pub();},door:startDoor,guess:startGuess,wheel:startWheel,dice:startDice};
+ ['guess','\uD83C\uDFAF','Closest Guess'],['wheel','\uD83C\uDFA1','Prize Wheel'],['cardwheel','\uD83C\uDF9F\uFE0F','Card Number Wheel'],['dice','\uD83C\uDFB2','Dice Showdown']];
+var STARTERS={rps:startRps,hl:startHl,shell:function(){newG('shell');G.round=0;initAlive();pub();},door:startDoor,guess:startGuess,wheel:startWheel,cardwheel:startCw,dice:startDice};
 var BLURB={
  rps:'Everyone throws against the computer. Win or tie to stay in. Last ones standing win.',
  hl:'A card is shown. Is the next one higher or lower? Wrong guess is out. A tie keeps everyone in.',
  shell:'A brain hides under one of three cups, the cups shuffle, and players pick. Gets faster every round.',
  door:'Three doors, one prize. Pick, see an empty door open, then stay or switch.',
  guess:'Ask a number question. Closest guess wins. Teams can guess on phones or you can type their guesses in.',
+ cardwheel:'Spin a wheel on the TV to pick a winning card number from the cards in play. Great for door prizes.',
  wheel:'Spin a big wheel on the TV for a prize, a team, a song pick, anything.',
  dice:'Two sides roll dice on the TV. Highest total wins. Ties roll again.'};
 
@@ -2235,7 +2277,8 @@ function renderCtl(){
   }
   if(!selType){c.appendChild(note('Pick a game above.'));return;}
   var g=GAMES.filter(function(x){return x[0]===selType;})[0];
-  if(G&&G.type===selType)runCtl(c,g);else setupCtl(c,g);
+  if(G&&G.type==='cardwheel'&&G.next&&G.next===selType)runCtl(c,GAMES.filter(function(x){return x[0]==='cardwheel';})[0]);
+  else if(G&&G.type===selType)runCtl(c,g);else setupCtl(c,g);
 }
 function setupCtl(c,g){
   c.appendChild(mk('h3','',g[1]+' '+g[2]));c.appendChild(note(BLURB[g[0]]));
@@ -2263,13 +2306,20 @@ function setupCtl(c,g){
     chkEl(c,'Remove the winning entry after each spin (good for drawing several winners)',cfg.removeWin,function(v){cfg.removeWin=v;saveCfg();});
     var rr=rowOf(c);rr.appendChild(bt('Reset to sample prizes',function(){cfg.wheel=DEFWHEEL.join('\n');saveCfg();renderCtl();}));
   }
+  if(t==='cardwheel'){
+    var pl=cardPool();c.appendChild(note(pl.length?'Cards found: <b>'+pl.length+'</b> (numbers '+Math.min.apply(null,pl)+' to '+Math.max.apply(null,pl)+'). It uses the cards in the current round.':'<b>No cards found yet.</b> Make your cards first, or type a range below.'));
+    fld(c,'From card number (optional, to override)',txtEl(cfg.cwFrom,function(v){cfg.cwFrom=v;saveCfg();},'auto','number'));
+    fld(c,'To card number (optional)',txtEl(cfg.cwTo,function(v){cfg.cwTo=v;saveCfg();},'auto','number'));
+    chkEl(c,'Never pick the same card twice',cfg.cwNoRepeat,function(v){cfg.cwNoRepeat=v;saveCfg();});
+  }
   if(t==='dice'){
     var nm=diceNames();
     fld(c,'Side 1 name',txtEl(nm[0],function(v){cfg.names=(v||'Team A')+'|'+diceNames()[1];saveCfg();}));
     fld(c,'Side 2 name',txtEl(nm[1],function(v){cfg.names=diceNames()[0]+'|'+(v||'Team B');saveCfg();}));
     fld(c,'Dice per side',selEl([[1,'1 die'],[2,'2 dice'],[3,'3 dice']],cfg.dice,function(v){cfg.dice=+v;saveCfg();}));
   }
-  var r2=rowOf(c);r2.appendChild(bt('\u25B6 Put it on the TV',function(){STARTERS[t]();renderCtl();renderTiles();},'go'));
+  if(t!=='cardwheel'&&t!=='wheel'&&t!=='lobby')chkEl(c,'\uD83C\uDF9F\uFE0F Spin the Card Number Wheel first to pick who plays',cfg.cwPre,function(v){cfg.cwPre=v;saveCfg();});
+  var r2=rowOf(c);r2.appendChild(bt('\u25B6 Put it on the TV',function(){launch(t);renderCtl();renderTiles();},'go'));
 }
 function runCtl(c,g){
   var t=G.type,ph=G.phase;
@@ -2277,7 +2327,7 @@ function runCtl(c,g){
   var r=rowOf(c);
   if(ph==='win'){
     c.appendChild(note('Winner screen is on the TV.'));
-    r.appendChild(bt('\u21BA Play this game again',function(){STARTERS[t]();renderCtl();renderTiles();},'go'));return;
+    r.appendChild(bt('\u21BA Play this game again',function(){launch(t);renderCtl();renderTiles();},'go'));return;
   }
   if(t==='rps'){
     if(ph==='ready'||ph==='reveal'){
@@ -2306,6 +2356,13 @@ function runCtl(c,g){
     if(ph==='result')c.appendChild(note('Landed on: <b>'+esc(G.segs[G.res])+'</b>'+(cfg.removeWin?' (removed from the list)':'')));
     var wl=taEl(cfg.wheel,function(v){cfg.wheel=v;saveCfg();});wl.style.minHeight='100px';fld(c,'Wheel entries (changes apply on the next spin)',wl);
     chkEl(c,'Remove the winning entry after each spin',cfg.removeWin,function(v){cfg.removeWin=v;saveCfg();});
+  }else if(t==='cardwheel'){
+    var sp=ph==='spin';
+    r.appendChild(bt(sp?'Spinning\u2026':'\uD83C\uDFA1 SPIN',cwSpin,'go')).disabled=sp;
+    if(ph==='result'){c.appendChild(note('Winner: <b>Card '+G.win+'</b>'));if(G.next){var gn=GAMES.filter(function(x){return x[0]===G.next;})[0];r.appendChild(bt('\u25B6 Start '+gn[2]+' for Card '+G.win,function(){goNext();renderCtl();renderTiles();},'go'));}}
+    chkEl(c,'Never pick the same card twice',cfg.cwNoRepeat,function(v){cfg.cwNoRepeat=v;saveCfg();});
+    c.appendChild(note('Already picked: '+(cfg.cwPicked.length?cfg.cwPicked.join(', '):'none')));
+    rowOf(c).appendChild(bt('Reset picked cards',function(){cfg.cwPicked=[];saveCfg();renderCtl();}));
   }else if(t==='dice'){
     var rolling=ph==='roll';
     r.appendChild(bt(rolling?'Rolling\u2026':'\uD83C\uDFB2 Roll!',diceRoll,'go')).disabled=rolling;
@@ -2511,7 +2568,7 @@ function playInit(){
         return h2;
       }
     }
-    if(t==='wheel')return msg('\uD83C\uDFA1','Prize wheel','Watch the big screen!');
+    if(t==='wheel'||t==='cardwheel')return msg('\uD83C\uDFA1','Prize wheel','Watch the big screen!');
     if(t==='dice')return msg('\uD83C\uDFB2','Dice showdown','Watch the big screen!');
     return msg('\uD83C\uDFB2','Watch the big screen!','');
   }
